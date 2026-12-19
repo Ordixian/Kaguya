@@ -172,12 +172,60 @@ def rule_known_bad_port(batch, ctx):
     return alerts
 
 
-def rule_file_integrity(batch, ctx):
-    if not ctx.cfg("file_integrity", "enabled", True):
+DEFAULT_CRON_PATHS = ["/etc/crontab", "/etc/cron.d/", "/var/spool/cron/"]
+
+
+def _is_cron_path(path, prefixes):
+    """True if `path` is one of the cron files/dirs in `prefixes`.
+
+    An entry ending in "/" matches anything below that directory; any other
+    entry must match the path exactly.
+    """
+    path = path or ""
+    return any(path.startswith(p) if p.endswith("/") else path == p
+               for p in prefixes)
+
+
+def rule_cron_change(batch, ctx):
+    """A crontab entry was added, changed or removed (ATT&CK T1053.003).
+
+    Reads `file.*` events from the FIM collector, so the cron files and
+    directories must also be in `collectors.fim.paths`.
+    """
+    if not ctx.cfg("cron_change", "enabled", True):
         return []
+    prefixes = ctx.cfg("cron_change", "paths", DEFAULT_CRON_PATHS)
     alerts = []
     for e in batch:
         if e.category not in ("file.modified", "file.deleted", "file.new"):
+            continue
+        path = e.data.get("path", "")
+        if not _is_cron_path(path, prefixes):
+            continue
+        action = {"file.new": "added", "file.modified": "modified",
+                  "file.deleted": "removed"}[e.category]
+        alerts.append(Alert(
+            rule="cron_change",
+            title=f"Scheduled task {action}: {path}",
+            severity=Severity.MEDIUM if e.category == "file.deleted" else Severity.HIGH,
+            host=ctx.host,
+            description=e.description or f"{path} was {action}",
+            event_ids=[e.id],
+            data=e.data))
+    return alerts
+
+
+def rule_file_integrity(batch, ctx):
+    if not ctx.cfg("file_integrity", "enabled", True):
+        return []
+    # cron files get their own, more specific alert from rule_cron_change
+    cron_prefixes = (ctx.cfg("cron_change", "paths", DEFAULT_CRON_PATHS)
+                     if ctx.cfg("cron_change", "enabled", True) else [])
+    alerts = []
+    for e in batch:
+        if e.category not in ("file.modified", "file.deleted", "file.new"):
+            continue
+        if _is_cron_path(e.data.get("path", ""), cron_prefixes):
             continue
         sev = Severity.HIGH if e.category == "file.deleted" else Severity.MEDIUM
         alerts.append(Alert(
@@ -233,5 +281,6 @@ ALL_RULES = [
     rule_connection_fanout,
     rule_known_bad_port,
     rule_file_integrity,
+    rule_cron_change,
     rule_privilege_event,
 ]

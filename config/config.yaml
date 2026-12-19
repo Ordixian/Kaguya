@@ -28,6 +28,9 @@ collectors:
       - /etc/passwd
       - /etc/hosts
       - /etc/crontab
+      - /etc/cron.d
+      - /var/spool/cron             # RHEL/Fedora user crontabs
+      - /var/spool/cron/crontabs    # Debian/Ubuntu user crontabs
       - ~/.bashrc
       - ~/.profile
       - ~/.ssh/authorized_keys
@@ -87,5 +90,8 @@ detection:
     ports: [23, 1337, 4444, 5555, 6667, 31337]
   file_integrity:
     enabled: true
+  cron_change:
+    enabled: true
+    paths: [/etc/crontab, /etc/cron.d/, /var/spool/cron/]   # trailing / = everything below
   privilege_event:
     enabled: true

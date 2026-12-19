@@ -290,6 +290,7 @@ refresh the page.
 | `connection_fanout` | one process connects to many distinct hosts quickly (scan/beacon) | MEDIUM |
 | `known_bad_port` | connection to — or a listener on — a known-bad port (4444, 1337, …) | MED/HIGH |
 | `file_integrity` | a watched file is created / modified / deleted | MED/HIGH |
+| `cron_change` | a crontab, `/etc/cron.d` file or user crontab is created / modified / deleted (ATT&CK T1053.003) | HIGH/MED |
 | `privilege_event` | `sudo` usage or a new root process | INFO/LOW |
 
 All thresholds, ports, and watched paths are configurable in
