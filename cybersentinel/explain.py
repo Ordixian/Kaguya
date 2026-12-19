@@ -267,6 +267,31 @@ def _file_integrity(a, d):
         ])
 
 
+def _cron_change(a, d):
+    path = _s(d.get("path"))
+    t = (a.get("title") or "").lower()
+    verb = ("was removed" if "removed" in t else
+            "was added" if "added" in t else "was changed")
+    return dict(
+        what=(f"A scheduled-task file ({path}) {verb}. Cron runs commands automatically on a "
+              "timer, so attackers like to add an entry there to come back after a reboot "
+              "or after you kill their program."),
+        cause=["You or a package edited a scheduled task on purpose (crontab -e, installing a backup tool).",
+               "A system update added or replaced a job under /etc/cron.d.",
+               "Less likely: an attacker planted a job to keep access."],
+        risk="High if you did not do it, because the job runs by itself, often as root.",
+        safe_if="you just ran crontab -e or installed software that schedules a job.",
+        fix=[
+            dict(text="Read the job that was added or changed.",
+                 cmd=f"cat -- {q(path)}" if path != "unknown" else None),
+            dict(text="List the current user crontab.",
+                 cmd="crontab -l"),
+            dict(text="Check who logged in at that time.",
+                 cmd="last -n 20"),
+            dict(text="If you do not recognise the job, remove it and review your accounts and SSH keys."),
+        ])
+
+
 def _privilege_event(a, d):
     if a.get("rule") == "privilege_event" and "sudo" in (a.get("title") or "").lower():
         user, cmd = _s(d.get("user")), _s(d.get("cmd"))
@@ -308,6 +333,7 @@ _BUILDERS = {
     "connection_fanout": _connection_fanout,
     "known_bad_port": _known_bad_port,
     "file_integrity": _file_integrity,
+    "cron_change": _cron_change,
     "privilege_event": _privilege_event,
 }
 
@@ -443,6 +469,9 @@ def _action_line(a: dict) -> str:
     if rule == "file_integrity":
         return (f"{_s(d.get('path'))} changed. If you didn't update or edit it, "
                 "restore it from backup and check who logged in (`last`).")
+    if rule == "cron_change":
+        return (f"A scheduled job in {_s(d.get('path'))} changed. If you did not edit it, "
+                "read it, remove it if it is not yours, and check who logged in (`last`).")
     if rule == "privilege_event":
         return "New admin-level activity. If that was you, ignore it. If not, run `last` and check who was on."
     return f"{_s(a.get('title'))}: open the alert for the full breakdown."

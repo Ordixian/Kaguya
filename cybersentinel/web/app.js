@@ -373,6 +373,7 @@
     privilege_event: ["T1548", "Abuse Elevation Control"],
     suspicious_exec_path: ["T1059", "Command & Scripting Interpreter"],
     file_integrity: ["T1565", "Data Manipulation"],
+    cron_change: ["T1053.003", "Scheduled Task/Job: Cron"],
     new_listen_port: ["T1571", "Non-Standard Port"],
     known_bad_port: ["T1571", "Non-Standard Port"],
     connection_fanout: ["T1046", "Network Service Discovery"],

@@ -62,6 +62,9 @@ DEFAULTS = {
                 "/etc/passwd",
                 "/etc/hosts",
                 "/etc/crontab",
+                "/etc/cron.d",
+                "/var/spool/cron",
+                "/var/spool/cron/crontabs",
                 "~/.bashrc",
                 "~/.profile",
                 "~/.ssh/authorized_keys",
@@ -97,6 +100,10 @@ DEFAULTS = {
             "ports": [23, 1337, 4444, 5555, 6667, 31337],
         },
         "file_integrity": {"enabled": True},
+        "cron_change": {
+            "enabled": True,
+            "paths": ["/etc/crontab", "/etc/cron.d/", "/var/spool/cron/"],
+        },
         "privilege_event": {"enabled": True},
     },
 }

@@ -94,6 +94,59 @@ def test_file_integrity_delete_is_high():
     assert a.severity == Severity.HIGH
 
 
+def _fim(category, path):
+    return Event(source="fim", category=category, title=f"{category}: {path}",
+                 data={"path": path})
+
+
+def test_cron_change_fires_for_cron_files():
+    eng = _engine()
+    for path in ("/etc/crontab", "/etc/cron.d/backup",
+                 "/var/spool/cron/crontabs/alice", "/var/spool/cron/alice"):
+        alerts = eng.evaluate([_fim("file.modified", path)])
+        a = next(a for a in alerts if a.rule == "cron_change")
+        assert a.severity == Severity.HIGH
+        assert a.data["path"] == path
+        # the generic file_integrity alert is not raised a second time
+        assert not any(x.rule == "file_integrity" for x in alerts)
+
+
+def test_cron_change_new_file_is_high_and_delete_is_medium():
+    eng = _engine()
+    new = eng.evaluate([_fim("file.new", "/etc/cron.d/evil")])
+    assert next(a for a in new if a.rule == "cron_change").severity == Severity.HIGH
+    gone = eng.evaluate([_fim("file.deleted", "/etc/cron.d/old")])
+    assert next(a for a in gone if a.rule == "cron_change").severity == Severity.MEDIUM
+
+
+def test_cron_change_ignores_other_files():
+    eng = _engine()
+    alerts = eng.evaluate([_fim("file.modified", "/etc/passwd"),
+                           _fim("file.modified", "/etc/crontab.bak"),
+                           _fim("file.modified", "/etc/cron.daily/logrotate")])
+    assert not any(a.rule == "cron_change" for a in alerts)
+    # non-cron files still go through file_integrity
+    assert any(a.rule == "file_integrity" for a in alerts)
+
+
+def test_cron_change_can_be_disabled():
+    import copy
+    cfg = config_mod.Config(copy.deepcopy(config_mod.load(None)._d))
+    cfg._d["detection"]["cron_change"]["enabled"] = False
+    eng = DetectionEngine(cfg, host="test", cooldown_sec=0)
+    alerts = eng.evaluate([_fim("file.modified", "/etc/crontab")])
+    assert not any(a.rule == "cron_change" for a in alerts)
+    assert any(a.rule == "file_integrity" for a in alerts)
+
+
+def test_cron_change_has_explanation():
+    from cybersentinel import explain
+    eng = _engine()
+    a = eng.evaluate([_fim("file.modified", "/etc/cron.d/backup")])[0]
+    assert a.rule == "cron_change"
+    d = explain._cron_change({"title": a.title, "rule": a.rule}, a.data)
+    assert "/etc/cron.d/backup" in d["what"] and d["fix"]
+
 def test_cooldown_suppresses_duplicates():
     cfg = config_mod.load(None)
     eng = DetectionEngine(cfg, host="test", cooldown_sec=120)
